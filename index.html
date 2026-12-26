@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171026">
+  <meta name="description" content="Gativerso: Refugio para gatos — un juego pixel-art de gestión de un refugio felino con genética, adopciones, clima y nueve escenarios.">
+  <title>Gativerso · Refugio para gatos</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232a1c47'/%3E%3Cg fill='%23ffcf6b'%3E%3Cpath d='M14 26 18 10l12 10zM50 26 46 10 34 20z'/%3E%3Cellipse cx='32' cy='36' rx='19' ry='17'/%3E%3C/g%3E%3Ccircle cx='25' cy='34' r='2.6' fill='%232a1c47'/%3E%3Ccircle cx='39' cy='34' r='2.6' fill='%232a1c47'/%3E%3Cpath d='M29 41h6l-3 3z' fill='%23ff8fb8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Pantalla de menú principal -->
+    <section id="menu-screen" class="screen menu-screen" aria-label="Menú principal">
+      <canvas id="menu-canvas" width="480" height="270" aria-hidden="true"></canvas>
+      <div class="menu-shade" aria-hidden="true"></div>
+      <div class="menu-content">
+        <header class="menu-hero">
+          <div class="logo-paw" aria-hidden="true">🐾</div>
+          <p class="eyebrow">Refugio pixel-art de gatos únicos</p>
+          <h1 class="logo-title"><span>Gativerso</span><small>Refugio para gatos</small></h1>
+          <p class="menu-tagline">Cuida, cría y encuentra hogar para gatos de nueve mundos distintos. Cada bigote cuenta una historia.</p>
+        </header>
+        <div id="menu-actions" class="menu-actions"></div>
+        <div id="menu-features" class="menu-features"></div>
+      </div>
+      <footer class="menu-footer">
+        <span>Hecho con HTML, CSS y JavaScript</span>
+        <span>·</span>
+        <span>Tus partidas se guardan en este navegador</span>
+      </footer>
+    </section>
+
+    <!-- Pantalla de juego -->
+    <section id="game-screen" class="screen game-screen hidden" aria-label="Partida">
+      <header id="hud" class="hud">
+        <div class="hud-left">
+          <button id="btn-game-menu" class="hud-icon-btn" data-action="open-menu" aria-label="Abrir menú de la partida" title="Menú (Esc)">☰</button>
+          <div class="hud-title">
+            <strong id="hud-shelter">Refugio</strong>
+            <span id="hud-scenario" class="hud-scenario">🏡 Casa</span>
+          </div>
+        </div>
+        <div class="hud-status">
+          <span id="hud-daytime" class="hud-chip" title="Día y hora"></span>
+          <span id="hud-weather" class="hud-chip" title="Clima actual"></span>
+        </div>
+        <div class="hud-right">
+          <span id="hud-save" class="hud-save" title="Autoguardado activado" aria-live="polite"></span>
+          <span id="hud-money" class="hud-stat money" title="Monedas"></span>
+          <span id="hud-rep" class="hud-stat rep" title="Reputación"></span>
+          <span id="hud-cap" class="hud-stat cap" title="Gatos / capacidad"></span>
+          <div class="speed-controls" role="group" aria-label="Velocidad del tiempo">
+            <button id="btn-pause" class="speed-btn" data-action="toggle-pause" aria-label="Pausar o reanudar" title="Pausa (Espacio)">⏸</button>
+            <button class="speed-btn" data-action="set-speed" data-speed="1" title="Velocidad 1× (1)">1×</button>
+            <button class="speed-btn" data-action="set-speed" data-speed="2" title="Velocidad 2× (2)">2×</button>
+            <button class="speed-btn" data-action="set-speed" data-speed="4" title="Velocidad 4× (4)">4×</button>
+          </div>
+        </div>
+      </header>
+
+      <main class="game-main">
+        <section class="world-area" aria-label="Refugio">
+          <div class="world-frame" id="world-frame">
+            <canvas id="world-canvas" width="480" height="270" aria-label="Vista del refugio. Toca un gato o una instalación para ver su ficha."></canvas>
+            <div id="hover-chip" class="hover-chip hidden" aria-hidden="true"></div>
+            <div id="world-toast-mini" class="world-toast-mini hidden" aria-hidden="true"></div>
+            <div id="placement-bar" class="placement-bar hidden" role="status">
+              <div class="placement-info">
+                <span id="placement-icon" class="placement-icon" aria-hidden="true">🔨</span>
+                <div class="placement-text">
+                  <strong id="placement-title">Colocar instalación</strong>
+                  <small id="placement-sub">Toca el suelo para mover la vista previa</small>
+                </div>
+              </div>
+              <div class="placement-actions">
+                <button class="btn small primary" id="placement-confirm" data-action="placement-confirm">Colocar aquí</button>
+                <button class="btn small ghost" data-action="placement-cancel">Cancelar</button>
+              </div>
+            </div>
+          </div>
+          <div id="quick-bar" class="quick-bar" aria-label="Acciones rápidas"></div>
+        </section>
+
+        <aside class="side-panel" id="side-panel" aria-label="Panel del refugio">
+          <nav id="panel-tabs" class="panel-tabs" aria-label="Secciones"></nav>
+          <div id="panel-body" class="panel-body"></div>
+        </aside>
+      </main>
+    </section>
+
+    <div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="false"></div>
+    <div id="modal-root"></div>
+  </div>
+
+  <noscript>
+    <div class="noscript-card">Gativerso necesita JavaScript activado para que los gatos puedan ronronear. Actívalo y recarga la página.</div>
+  </noscript>
+  <script type="module" src="js/ui.js"></script>
+</body>
+</html>
