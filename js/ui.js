@@ -1,7 +1,7 @@
 // Interfaz, render del mundo, controles y ciclo principal de Gativerso.
 import {
   SAVE_SLOTS, MIN_PER_DAY, SPEED_MIN_PER_SEC, clamp, readSlot, writeSlot, removeSlot, listSlots, latestSlot,
-  loadSettings, saveSettings, fmtTime, fmtDuration, fmtMoney, dayOf, timeOfDay, phaseOf, ageDays, fmtAge
+  loadSettings, saveSettings, fmtTime, fmtDuration, fmtMoney, fmtDayTime, dayOf, timeOfDay, phaseOf, ageDays, fmtAge
 } from './core.js';
 import { SCENARIOS, SCENARIO_MAP, WEATHERS, EVENTS } from './content.js';
 import {
@@ -375,8 +375,9 @@ function renderMenu() {
     ${sum ? `<button class="btn primary big menu-btn" data-action="continue-game"><span>▶ Continuar</span><small>${esc(sum.name)} · ${sum.scenario.icon} ${esc(sum.scenario.name)} · Día ${sum.day} · Ranura ${latest + 1}</small></button>` : ''}
     <button class="btn ${sum ? '' : 'primary'} big menu-btn" data-action="open-newgame"><span>🌱 Nueva partida</span><small>Elige entre 9 escenarios y empieza tu refugio</small></button>
     <button class="btn big menu-btn" data-action="open-saves"><span>💾 Cargar partida</span><small>${listSlots().length ? `${listSlots().length} de 3 ranuras ocupadas` : 'Tres ranuras disponibles en este navegador'}</small></button>
-    <div class="menu-btn-row">
+    <div class="menu-btn-row menu-btn-row-3">
       <button class="btn menu-btn" data-action="open-help">❓ Cómo jugar</button>
+      <button class="btn menu-btn" data-action="open-credits">👥 Créditos</button>
       <button class="btn menu-btn" data-action="open-settings">⚙️ Ajustes</button>
     </div>`;
   els.menuFeatures.innerHTML = [
@@ -899,6 +900,16 @@ function renderCatDetail(cat) {
   const stats = cat.stats || {};
   const statChips = [['🍖', 'Comidas', stats.meals], ['💧', 'Bebidas', stats.drinks], ['😴', 'Siestas', stats.naps], ['🧶', 'Juegos', stats.plays], ['💕', 'Mimos', stats.pets], ['🪮', 'Cepillados', stats.brushes], ['🚽', 'Arenero', stats.litterUses], ['💢', 'Conflictos', stats.conflicts], ['💬', 'Social', stats.social]].filter(s => s[2] > 0).map(s => `<span class="chip">${s[0]} ${s[1]}: ${s[2]}</span>`).join('');
   const originText = ORIGIN_LABEL[cat.origin] || 'Residente';
+  const pheno = cat.phenotype || getPhenotype(cat.genotype, cat.sex);
+  const birthText = cat.birthMinute >= 0 ? fmtDayTime(G, cat.birthMinute) : 'Antes de abrir el refugio';
+  const furText = pheno.fur === 'sin pelo' ? 'Sin pelo' : pheno.fur === 'largo' ? 'Largo' : 'Corto';
+  const earsText = pheno.ears === 'plegadas' ? 'Plegadas' : pheno.ears === 'con penacho' ? 'Con penacho' : 'Erectas';
+  const tailText = `${pheno.tailType === 'mocha' ? 'Mocha' : 'Normal'} · ${capFirst(pheno.tailLength)}`;
+  const physRows = [
+    ['🎂 Nacimiento', birthText], ['⏳ Edad', ageText(G, cat)], ['⚧ Sexo', cat.sex === 'f' ? 'Hembra' : 'Macho'], ['🧬 Raza', breed.name],
+    ['🎨 Color', pheno.colorName], ['🐆 Patrón', pheno.patternName], ['🧶 Pelaje', furText], ['👁️ Ojos', pheno.eyeColor],
+    ['👂 Orejas', earsText], ['🐈 Cola', tailText], ['📏 Talla corporal', capFirst(pheno.size)], ['⚖️ Peso', `${weightKg(cat, G)} kg`],
+  ].map(([label, value]) => `<span><b>${label}</b>${esc(value)}</span>`).join('');
 
   return `
     <div class="detail-head">
@@ -913,6 +924,8 @@ function renderCatDetail(cat) {
         <div class="tag-row"><span class="tag ${eligibleForAdoption(G, cat) ? 'good' : ''}">${eligibleForAdoption(G, cat) ? '🏡 Listo para adoptar' : '⏳ Aún no adoptable'}</span></div>
       </div>
     </div>
+    <div class="section-title">📋 Ficha física</div>
+    <div class="phys-grid">${physRows}</div>
     <div class="activity-line"><span class="act-big">${act.icon}</span><div><strong>${esc(act.label)}</strong><small>${esc(act.thought || 'Disfrutando del refugio.')}</small></div></div>
     <div class="action-grid">${actionBtns}</div>
     ${statusCallouts.length ? `<div class="alert-list">${statusCallouts.join('')}</div>` : ''}
@@ -1246,6 +1259,7 @@ function buildModalHtml() {
     case 'saves': inner = buildSavesHtml(); break;
     case 'settings': inner = buildSettingsHtml(); break;
     case 'help': inner = buildHelpHtml(); break;
+    case 'credits': inner = buildCreditsHtml(); break;
     case 'pause': inner = buildPauseHtml(); break;
     default: inner = '';
   }
@@ -1416,6 +1430,7 @@ function buildPauseHtml() {
         <button class="btn big" data-action="open-saves">🗂️ Ranuras de guardado</button>
         <button class="btn big" data-action="open-settings">⚙️ Ajustes</button>
         <button class="btn big" data-action="open-help">❓ Cómo jugar</button>
+        <button class="btn big" data-action="open-credits">👥 Créditos</button>
         <button class="btn big danger ghost" data-action="quit-to-menu">🚪 Salir al menú principal</button>
       </div>
     </div>
@@ -1446,6 +1461,31 @@ function buildHelpHtml() {
       </div>
     </div>
     <div class="modal-foot"><button class="btn primary" data-action="close-modal">Entendido 🐾</button></div>
+  </div>`;
+}
+
+function buildCreditsHtml() {
+  return `<div class="modal modal-wide" role="dialog" aria-modal="true" aria-label="Créditos">
+    <div class="modal-head">
+      <div><p class="eyebrow">Créditos</p><h2>👥 Gativerso: Refugio para gatos</h2><p>Un pequeño ecosistema felino hecho con HTML, CSS y JavaScript puro, sin dependencias externas.</p></div>
+      <button class="btn icon-btn close-x" data-action="close-modal" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="credits-hero">
+        <div class="credits-paw" aria-hidden="true">🐾</div>
+        <p><b>Gativerso</b> es un simulador de vida felina, genética y gestión de refugios. Cada gato tiene su propio genoma, carácter, necesidades, relaciones e historia; tú cuidas del refugio y le buscas un hogar.</p>
+        <span class="credits-version">Versión 1.0 · PC y Android</span>
+      </div>
+      <div class="help-grid">
+        <section class="help-section"><h3>💻 Diseño y programación</h3><p>Simulación modular: motor de juego, IA autónoma de gatos, genética mendeliana con mutaciones, economía, misiones, eventos y guardado local. Proyecto abierto de la comunidad OMGithub.</p></section>
+        <section class="help-section"><h3>🎨 Arte y escenarios</h3><p>Pixel art procedural dibujado en tiempo real sobre Canvas 2D: gatos, retratos, camadas, instalaciones, climas y los nueve escenarios (Casa, Callejón, Cementerio, Polo Norte, Parque, Castillo, Cielo, Infierno y Hospital).</p></section>
+        <section class="help-section"><h3>🎵 Sonido</h3><p>Música ambiente y efectos (maullidos, monedas, construcción, curación) sintetizados con Web Audio API; no se carga ningún archivo externo. Se pueden desactivar en Ajustes.</p></section>
+        <section class="help-section"><h3>🧬 Genética felina</h3><p>17 razas y mestizos con herencia de color, patrón, ojos, pelaje, orejas, cola y talla, además de mutaciones espontáneas. El Cuaderno del refugio conserva camadas, adopciones y descubrimientos.</p></section>
+        <section class="help-section"><h3>🛠️ Tecnología</h3><p>HTML5, CSS responsive con estética pixel art, JavaScript ES Modules, Canvas 2D, Web Audio API y <code>localStorage</code> para las tres ranuras de guardado y los ajustes. Funciona sin conexión.</p></section>
+        <section class="help-section"><h3>💛 Agradecimientos</h3><p>A todos los gatos que ronronean, a quienes adoptan y a quienes cuidan de los animales abandonados. Este juego está dedicado a ellos. 🐈</p></section>
+      </div>
+    </div>
+    <div class="modal-foot"><button class="btn primary" data-action="close-modal">Cerrar</button></div>
   </div>`;
 }
 
@@ -1912,6 +1952,7 @@ function dispatchAction(action, el, e) {
     case 'open-newgame': if (G) return; unlockAudio(); openNewGameModal(); return;
     case 'open-saves': openSavesModal(); return;
     case 'open-help': ui.modal = 'help'; renderModal(); AudioSys.sfx('click'); return;
+    case 'open-credits': ui.modal = 'credits'; renderModal(); AudioSys.sfx('click'); return;
     case 'open-settings': ui.modal = 'settings'; renderModal(); AudioSys.sfx('click'); return;
     case 'open-menu': if (G) { openModal('pause'); AudioSys.sfx('click'); } return;
     case 'close-modal': closeAnyModal(); return;
